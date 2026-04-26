@@ -21,20 +21,24 @@ func main() {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
 	}
-	conn, err := l.Accept()
-	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
-	}
+
+	openConnections := make([]net.Conn, 2)
 
 	for {
-		message, err := bufio.NewReader(conn).ReadString('\n')
+		conn, err := l.Accept()
 		if err != nil {
-			fmt.Println("Error reading message: ", err.Error())
-			continue
+			fmt.Println("Error accepting connection: ", err.Error())
 		}
-		fmt.Println("Message received: " + message)
-		Pong(conn)
+		openConnections = append(openConnections, conn)
+		for _, c := range openConnections {
+			message, err := bufio.NewReader(c).ReadString('\n')
+			if err != nil {
+				fmt.Println("Error reading message: ", err.Error())
+				continue
+			}
+			fmt.Println("Message received: " + message)
+			Pong(c)
+		}
 
 	}
 }
