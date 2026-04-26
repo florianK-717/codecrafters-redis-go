@@ -4,6 +4,6 @@ import (
 	"net"
 )
 
-func Pong(conn net.Conn) {
+func SendPong(conn net.Conn) {
 	conn.Write([]byte("+PONG\r\n"))
 }

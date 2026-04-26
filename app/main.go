@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"net"
 	"os"
@@ -22,23 +21,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	openConnections := make([]net.Conn, 2)
-
 	for {
 		conn, err := l.Accept()
 		if err != nil {
 			fmt.Println("Error accepting connection: ", err.Error())
+			continue
 		}
-		openConnections = append(openConnections, conn)
-		for _, c := range openConnections {
-			message, err := bufio.NewReader(c).ReadString('\n')
-			if err != nil {
-				fmt.Println("Error reading message: ", err.Error())
-				continue
-			}
-			fmt.Println("Message received: " + message)
-			Pong(c)
-		}
-
+		go handleConnection(conn)
 	}
 }
