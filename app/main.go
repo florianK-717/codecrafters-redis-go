@@ -34,6 +34,7 @@ func main() {
 			continue
 		}
 		fmt.Println("Message received: " + message)
-		conn.Write([]byte("+PONG\r\n"))
+		Pong(conn)
+
 	}
 }
