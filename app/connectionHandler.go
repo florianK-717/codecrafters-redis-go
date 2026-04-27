@@ -24,6 +24,7 @@ func handleConnection(conn net.Conn) {
 			msgCountStr := strings.TrimPrefix(message, "*")
 			fmt.Println(msgCountStr)
 			msgCount, _ := strconv.Atoi(msgCountStr)
+			fmt.Println(strconv.Itoa(msgCount))
 			for i := 0; i < msgCount*2; i++ {
 				message, err := reader.ReadString('\n')
 				fmt.Println("Message received: " + message)
