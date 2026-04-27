@@ -5,5 +5,5 @@ import (
 )
 
 func SendPong(conn net.Conn) {
-	conn.Write([]byte("+PONG\r\n"))
+	conn.Write([]byte("+hey\r\n"))
 }
