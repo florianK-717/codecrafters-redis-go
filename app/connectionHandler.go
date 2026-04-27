@@ -11,39 +11,55 @@ import (
 
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
+	reader := bufio.NewReader(conn)
 	messages := make([]string, 4)
 	for {
-		message, err := bufio.NewReader(conn).ReadString('\n')
+		message, err := reader.ReadString('\n')
 		if err != nil {
 			fmt.Println("Error reading message: ", err.Error())
 			break
 		}
 		fmt.Println("Message received: " + message)
-		messages = append(messages, message)
+		if strings.ContainsRune(messages[0], '*') {
+			for i := 0; i < 2; i++ {
+				message, err := reader.ReadString('\n')
+				if err != nil {
+					fmt.Println("Error reading message: ", err.Error())
+					break
+				}
+				messages = append(messages, message)
+			}
+		} else {
+			message, err := reader.ReadString('\n')
+			if err != nil {
+				fmt.Println("Error reading message: ", err.Error())
+				break
+			}
+			messages = append(messages, message)
+		}
+		reponse := createResponse(messages)
+		conn.Write(reponse)
 	}
-	reponse := createResponse(messages)
-	conn.Write(reponse)
 }
 
 func createResponse(messages []string) []byte {
-	if strings.ContainsRune(messages[0], '*') {
-		if strings.Contains(strings.ToLower(messages[2]), "echo") {
+	if strings.Contains(strings.ToLower(messages[0]), "echo") {
+		if len(messages) > 1 {
+
 			var buffer bytes.Buffer
 			buffer.WriteString("$")
-			lengthString := strconv.Itoa(len(messages[3]))
+			lengthString := strconv.Itoa(len(messages[1]))
 			buffer.WriteString(lengthString)
 			buffer.WriteString("\r\n")
 			buffer.WriteString(messages[3])
 			buffer.WriteString("\r\n")
 			return buffer.Bytes()
-		}
-	} else if strings.ContainsRune(messages[0], '$') {
-		if strings.Contains(strings.ToLower(messages[1]), "echo") {
+		} else {
 			return []byte{}
 		}
-		if strings.Contains(strings.ToLower(messages[1]), "pong") {
-			return []byte("+PONG\r\n")
-		}
+	}
+	if strings.Contains(strings.ToLower(messages[0]), "ping") {
+		return []byte("+PONG\r\n")
 	}
 
 	return []byte{}
