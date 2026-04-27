@@ -22,6 +22,7 @@ func handleConnection(conn net.Conn) {
 		fmt.Println("Message received: " + message)
 		if strings.ContainsRune(message, '*') {
 			msgCountStr := strings.TrimPrefix(message, "*")
+			msgCountStr = strings.TrimSuffix(msgCountStr, "\r\n")
 			fmt.Println(msgCountStr)
 			msgCount, _ := strconv.Atoi(msgCountStr)
 			fmt.Println(strconv.Itoa(msgCount))
@@ -53,7 +54,7 @@ func createResponse(messages []string) []byte {
 		if len(messages) > 2 {
 			var buffer bytes.Buffer
 			buffer.WriteString("$")
-			lengthString := strconv.Itoa(len(strings.TrimSuffix(messages[3], "/r/n")))
+			lengthString := strconv.Itoa(len(strings.TrimSuffix(messages[3], "\r\n")))
 			buffer.WriteString(lengthString)
 			buffer.WriteString("\r\n")
 			buffer.WriteString(messages[3])
