@@ -22,6 +22,7 @@ func handleConnection(conn net.Conn) {
 		fmt.Println("Message received: " + message)
 		if strings.ContainsRune(message, '*') {
 			msgCountStr := strings.TrimPrefix(message, "*")
+			fmt.Println(msgCountStr)
 			msgCount, _ := strconv.Atoi(msgCountStr)
 			for i := 0; i < msgCount*2; i++ {
 				message, err := reader.ReadString('\n')
