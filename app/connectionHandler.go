@@ -21,7 +21,7 @@ func handleConnection(conn net.Conn) {
 		}
 		fmt.Println("Message received: " + message)
 		if strings.ContainsRune(messages[0], '*') {
-			for i := 0; i < 1; i++ {
+			for i := 0; i < 3; i++ {
 				message, err := reader.ReadString('\n')
 				if err != nil {
 					fmt.Println("Error reading message: ", err.Error())
@@ -43,12 +43,11 @@ func handleConnection(conn net.Conn) {
 }
 
 func createResponse(messages []string) []byte {
-	if strings.Contains(strings.ToLower(messages[0]), "echo") {
-		if len(messages) > 1 {
-
+	if strings.Contains(strings.ToLower(messages[1]), "echo") {
+		if len(messages) > 2 {
 			var buffer bytes.Buffer
 			buffer.WriteString("$")
-			lengthString := strconv.Itoa(len(messages[1]))
+			lengthString := strconv.Itoa(len(messages[3]))
 			buffer.WriteString(lengthString)
 			buffer.WriteString("\r\n")
 			buffer.WriteString(messages[3])
@@ -58,7 +57,7 @@ func createResponse(messages []string) []byte {
 			return []byte{}
 		}
 	}
-	if strings.Contains(strings.ToLower(messages[0]), "ping") {
+	if strings.Contains(strings.ToLower(messages[1]), "ping") {
 		return []byte("+PONG\r\n")
 	}
 
