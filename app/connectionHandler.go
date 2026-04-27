@@ -21,7 +21,7 @@ func handleConnection(conn net.Conn) {
 		}
 		fmt.Println("Message received: " + message)
 		if strings.ContainsRune(messages[0], '*') {
-			for i := 0; i < 2; i++ {
+			for i := 0; i < 1; i++ {
 				message, err := reader.ReadString('\n')
 				if err != nil {
 					fmt.Println("Error reading message: ", err.Error())
