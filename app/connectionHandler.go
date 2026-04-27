@@ -12,7 +12,7 @@ import (
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
-	messages := make([]string, 4)
+	messages := []string{}
 	for {
 		message, err := reader.ReadString('\n')
 		if err != nil {
@@ -21,7 +21,9 @@ func handleConnection(conn net.Conn) {
 		}
 		fmt.Println("Message received: " + message)
 		if strings.ContainsRune(message, '*') {
-			for i := 0; i < 3; i++ {
+			msgCountStr := strings.TrimPrefix(message, "*")
+			msgCount, _ := strconv.Atoi(msgCountStr)
+			for i := 0; i < msgCount*2; i++ {
 				message, err := reader.ReadString('\n')
 				fmt.Println("Message received: " + message)
 				if err != nil {
@@ -49,7 +51,7 @@ func createResponse(messages []string) []byte {
 		if len(messages) > 2 {
 			var buffer bytes.Buffer
 			buffer.WriteString("$")
-			lengthString := strconv.Itoa(len(messages[3]))
+			lengthString := strconv.Itoa(len(strings.TrimSuffix(messages[3], "/r/n")))
 			buffer.WriteString(lengthString)
 			buffer.WriteString("\r\n")
 			buffer.WriteString(messages[3])
