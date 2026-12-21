@@ -90,3 +90,8 @@ func EncodeBulkString(s string) []byte {
 func NullBulkString() []byte {
 	return []byte("$-1\r\n")
 }
+
+// EncodeError encodes msg as a RESP simple error: -<msg>\r\n
+func EncodeError(msg string) []byte {
+	return []byte("-" + msg + "\r\n")
+}

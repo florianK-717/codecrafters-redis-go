@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
+	"time"
 )
 
 func handleConnection(conn net.Conn, store *Store) {
@@ -60,7 +62,29 @@ func handleSet(messages []string, store *Store) []byte {
 	if len(messages) < 3 {
 		return []byte{}
 	}
-	store.Set(messages[1], messages[2])
+	key := messages[1]
+	value := messages[2]
+	var expiry time.Time // zero value: never expires
+
+	options := messages[3:]
+	for i := 0; i < len(options); i++ {
+		switch strings.ToUpper(options[i]) {
+		case "PX":
+			if i+1 >= len(options) {
+				return EncodeError("ERR syntax error")
+			}
+			ms, err := strconv.Atoi(options[i+1])
+			if err != nil || ms <= 0 {
+				return EncodeError("ERR invalid expire time in 'set' command")
+			}
+			expiry = time.Now().Add(time.Duration(ms) * time.Millisecond)
+			i++ // skip the milliseconds argument
+		default:
+			return EncodeError("ERR syntax error")
+		}
+	}
+
+	store.Set(key, value, expiry)
 	return EncodeSimpleString("OK")
 }
 
