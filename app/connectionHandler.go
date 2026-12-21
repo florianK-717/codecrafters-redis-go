@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"fmt"
 	"net"
 	"strconv"
@@ -12,8 +11,9 @@ import (
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
-	messages := []string{}
+	keys := make(map[string]string)
 	for {
+		messages := []string{}
 		message, err := reader.ReadString('\n')
 		if err != nil {
 			fmt.Println("Error reading message: ", err.Error())
@@ -47,23 +47,53 @@ func handleConnection(conn net.Conn) {
 	}
 }
 
-func createResponse(messages []string) []byte {
-	if strings.Contains(strings.ToLower(messages[1]), "echo") {
-		if len(messages) > 2 {
-			var buffer bytes.Buffer
-			buffer.WriteString("$")
-			lengthString := strconv.Itoa(len(strings.TrimSuffix(messages[3], "\r\n")))
-			buffer.WriteString(lengthString)
-			buffer.WriteString("\r\n")
-			buffer.WriteString(messages[3])
-			return buffer.Bytes()
-		} else {
-			return []byte{}
-		}
+func createResponse(messages []string, keys map[string]string) []byte {
+	if len(messages) < 2 {
+		return []byte{}
 	}
-	if strings.Contains(strings.ToLower(messages[1]), "ping") {
-		return []byte("+PONG\r\n")
-	}
+	command := strings.ToUpper(strings.TrimSpace(messages[1]))
 
-	return []byte{}
+	switch command {
+	case "PING":
+		return handlePing()
+	case "ECHO":
+		return handleEcho(messages)
+	case "SET":
+		return handleSet(messages, keys)
+	default:
+		return []byte{}
+	}
+}
+
+func handlePing() []byte {
+	return EncodeSimpleString("PONG")
+}
+
+func handleEcho(messages []string) []byte {
+	if len(messages) < 4 {
+		return []byte{}
+	}
+	return EncodeBulkString(strings.TrimSuffix(messages[3], "\r\n"))
+}
+
+func handleSet(messages []string, keys map[string]string) []byte {
+	if len(messages) < 3 {
+		return []byte{}
+	}
+	key := strings.TrimSpace(messages[1])
+	value := strings.TrimSpace(messages[2])
+	keys[key] = value
+	return EncodeSimpleString("OK")
+}
+
+func handleGet(messages []string, keys map[string]string) []byte {
+	if len(messages) < 2 {
+		return []byte{}
+	}
+	key := strings.TrimSpace(messages[1])
+	if value, ok := keys[key]; ok {
+		return EncodeBulkString(value)
+	}
+	return NullBulkString()
+
 }
