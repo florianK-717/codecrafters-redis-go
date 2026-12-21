@@ -42,7 +42,7 @@ func handleConnection(conn net.Conn) {
 			}
 			messages = append(messages, message)
 		}
-		reponse := createResponse(messages)
+		reponse := createResponse(messages, keys)
 		conn.Write(reponse)
 	}
 }
@@ -59,6 +59,8 @@ func createResponse(messages []string, keys map[string]string) []byte {
 	case "ECHO":
 		return handleEcho(messages)
 	case "SET":
+		return handleSet(messages, keys)
+	case "GET":
 		return handleSet(messages, keys)
 	default:
 		return []byte{}
