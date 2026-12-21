@@ -21,12 +21,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	store := NewStore()
+
 	for {
 		conn, err := l.Accept()
 		if err != nil {
 			fmt.Println("Error accepting connection: ", err.Error())
 			continue
 		}
-		go handleConnection(conn)
+		go handleConnection(conn, store)
 	}
 }

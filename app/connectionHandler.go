@@ -3,55 +3,33 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net"
-	"strconv"
 	"strings"
 )
 
-func handleConnection(conn net.Conn) {
+func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
-	keys := make(map[string]string)
 	for {
-		messages := []string{}
-		message, err := reader.ReadString('\n')
+		messages, err := ParseMessage(reader)
 		if err != nil {
-			fmt.Println("Error reading message: ", err.Error())
-			break
-		}
-		fmt.Println("Message received: " + message)
-		if strings.ContainsRune(message, '*') {
-			msgCountStr := strings.TrimPrefix(message, "*")
-			msgCountStr = strings.TrimSuffix(msgCountStr, "\r\n")
-			msgCount, _ := strconv.Atoi(msgCountStr)
-			for i := 0; i < msgCount*2; i++ {
-				message, err := reader.ReadString('\n')
-				fmt.Println("Message received: " + message)
-				if err != nil {
-					fmt.Println("Error reading message: ", err.Error())
-					break
-				}
-				messages = append(messages, message)
-			}
-		} else {
-			message, err := reader.ReadString('\n')
-			fmt.Println("Message received: " + message)
-			if err != nil {
+			if err != io.EOF {
 				fmt.Println("Error reading message: ", err.Error())
-				break
 			}
-			messages = append(messages, message)
+			return
 		}
-		reponse := createResponse(messages, keys)
-		conn.Write(reponse)
+		fmt.Printf("Command received: %q\n", messages)
+		response := createResponse(messages, store)
+		conn.Write(response)
 	}
 }
 
-func createResponse(messages []string, keys map[string]string) []byte {
-	if len(messages) < 2 {
+func createResponse(messages []string, store *Store) []byte {
+	if len(messages) < 1 {
 		return []byte{}
 	}
-	command := strings.ToUpper(strings.TrimSpace(messages[1]))
+	command := strings.ToUpper(messages[0])
 
 	switch command {
 	case "PING":
@@ -59,9 +37,9 @@ func createResponse(messages []string, keys map[string]string) []byte {
 	case "ECHO":
 		return handleEcho(messages)
 	case "SET":
-		return handleSet(messages, keys)
+		return handleSet(messages, store)
 	case "GET":
-		return handleGet(messages, keys)
+		return handleGet(messages, store)
 	default:
 		return []byte{}
 	}
@@ -72,30 +50,26 @@ func handlePing() []byte {
 }
 
 func handleEcho(messages []string) []byte {
-	if len(messages) < 4 {
+	if len(messages) < 2 {
 		return []byte{}
 	}
-	return EncodeBulkString(strings.TrimSuffix(messages[3], "\r\n"))
+	return EncodeBulkString(messages[1])
 }
 
-func handleSet(messages []string, keys map[string]string) []byte {
-	if len(messages) < 6 {
+func handleSet(messages []string, store *Store) []byte {
+	if len(messages) < 3 {
 		return []byte{}
 	}
-	key := strings.TrimSpace(messages[3])
-	value := strings.TrimSpace(messages[5])
-	keys[key] = value
+	store.Set(messages[1], messages[2])
 	return EncodeSimpleString("OK")
 }
 
-func handleGet(messages []string, keys map[string]string) []byte {
-	if len(messages) < 4 {
+func handleGet(messages []string, store *Store) []byte {
+	if len(messages) < 2 {
 		return []byte{}
 	}
-	key := strings.TrimSpace(messages[3])
-	if value, ok := keys[key]; ok {
+	if value, ok := store.Get(messages[1]); ok {
 		return EncodeBulkString(value)
 	}
 	return NullBulkString()
-
 }
