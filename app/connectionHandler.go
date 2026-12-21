@@ -79,20 +79,20 @@ func handleEcho(messages []string) []byte {
 }
 
 func handleSet(messages []string, keys map[string]string) []byte {
-	if len(messages) < 3 {
+	if len(messages) < 6 {
 		return []byte{}
 	}
-	key := strings.TrimSpace(messages[1])
-	value := strings.TrimSpace(messages[2])
+	key := strings.TrimSpace(messages[3])
+	value := strings.TrimSpace(messages[5])
 	keys[key] = value
 	return EncodeSimpleString("OK")
 }
 
 func handleGet(messages []string, keys map[string]string) []byte {
-	if len(messages) < 2 {
+	if len(messages) < 4 {
 		return []byte{}
 	}
-	key := strings.TrimSpace(messages[1])
+	key := strings.TrimSpace(messages[3])
 	if value, ok := keys[key]; ok {
 		return EncodeBulkString(value)
 	}
