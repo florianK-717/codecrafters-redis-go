@@ -61,7 +61,7 @@ func createResponse(messages []string, keys map[string]string) []byte {
 	case "SET":
 		return handleSet(messages, keys)
 	case "GET":
-		return handleSet(messages, keys)
+		return handleGet(messages, keys)
 	default:
 		return []byte{}
 	}
