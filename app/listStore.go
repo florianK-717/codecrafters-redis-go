@@ -23,3 +23,15 @@ func (s *ListStore) AppendOrCreate(key string, values ...string) int {
 	s.data[key] = appendedList
 	return len(appendedList)
 }
+
+func (s *ListStore) Get(key string) ([]string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	list, ok := s.data[key]
+	if !ok {
+		return []string{}, ok
+	}
+
+	return list, ok
+}

@@ -44,6 +44,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleGet(messages, store)
 	case "RPUSH":
 		return handleRPush(messages, listStore)
+	case "LRANGE"
+		
 	default:
 		return []byte{}
 	}
@@ -106,4 +108,33 @@ func handleRPush(messages []string, listStore *ListStore) []byte {
 	}
 	listLength := listStore.AppendOrCreate(messages[1], messages[2:]...)
 	return EncodeInteger(listLength)
+}
+
+func handleLRange(messages []string, listStore *ListStore) []byte {
+	if len(messages) < 4 {
+		return []byte{}
+	}
+
+	if list, ok := listStore.Get(messages[1]); ok {
+		start, error := strconv.Atoi(messages[2])
+		if error != nil {
+			return []byte{}
+		}
+		stop, error := strconv.Atoi(messages[3])
+		if error != nil {
+			return []byte{}
+		}
+
+		if start >= len(list) || start > stop {
+			return EncodeEmptyArray()
+		}
+
+		if stop > len(list) {
+			stop = len(list)
+		}
+
+		return EncodeArray(list[start:stop])
+	
+	} 
+	return EncodeEmptyArray()
 }

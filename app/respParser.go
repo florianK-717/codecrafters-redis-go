@@ -87,6 +87,21 @@ func EncodeBulkString(s string) []byte {
 	return buffer.Bytes()
 }
 
+func EncodeArray(messages []string) []byte {
+	var buffer bytes.Buffer
+	buffer.WriteString("*")
+	buffer.WriteString(strconv.Itoa(len(messages)))
+	buffer.WriteString("\r\n")
+	for _, message := range messages {
+		buffer.WriteString(string(EncodeBulkString(message)))
+	}
+	return buffer.Bytes()
+}
+
+func EncodeEmptyArray() []byte {
+	return []byte("*0\r\n")
+}
+
 func EncodeInteger(i int) []byte {
 	var buffer bytes.Buffer
 	buffer.WriteString(":")
