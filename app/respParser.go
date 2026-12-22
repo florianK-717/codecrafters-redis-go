@@ -87,6 +87,17 @@ func EncodeBulkString(s string) []byte {
 	return buffer.Bytes()
 }
 
+func EncodeInteger(i int) []byte {
+	var buffer bytes.Buffer
+	buffer.WriteString(":")
+	if i < 0 {
+		buffer.WriteString("-")
+	}
+	buffer.WriteString(strconv.Itoa(i))
+	buffer.WriteString("\r\n")
+	return buffer.Bytes()
+}
+
 func NullBulkString() []byte {
 	return []byte("$-1\r\n")
 }

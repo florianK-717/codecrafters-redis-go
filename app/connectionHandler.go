@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func handleConnection(conn net.Conn, store *Store) {
+func handleConnection(conn net.Conn, store *Store, listStore *ListStore) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
 	for {
@@ -22,12 +22,12 @@ func handleConnection(conn net.Conn, store *Store) {
 			return
 		}
 		fmt.Printf("Command received: %q\n", messages)
-		response := createResponse(messages, store)
+		response := createResponse(messages, store, listStore)
 		conn.Write(response)
 	}
 }
 
-func createResponse(messages []string, store *Store) []byte {
+func createResponse(messages []string, store *Store, listStore *ListStore) []byte {
 	if len(messages) < 1 {
 		return []byte{}
 	}
@@ -42,6 +42,8 @@ func createResponse(messages []string, store *Store) []byte {
 		return handleSet(messages, store)
 	case "GET":
 		return handleGet(messages, store)
+	case "RPUSH":
+		return handleRPush(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -96,4 +98,12 @@ func handleGet(messages []string, store *Store) []byte {
 		return EncodeBulkString(value)
 	}
 	return NullBulkString()
+}
+
+func handleRPush(messages []string, listStore *ListStore) []byte {
+	if len(messages) < 3 {
+		return []byte{}
+	}
+	listLength := listStore.AppendOrCreate(messages[1], messages[2])
+	return EncodeInteger(listLength)
 }
