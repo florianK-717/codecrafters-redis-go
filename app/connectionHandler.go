@@ -104,6 +104,6 @@ func handleRPush(messages []string, listStore *ListStore) []byte {
 	if len(messages) < 3 {
 		return []byte{}
 	}
-	listLength := listStore.AppendOrCreate(messages[1], messages[2:])
+	listLength := listStore.AppendOrCreate(messages[1], messages[2:]...)
 	return EncodeInteger(listLength)
 }
