@@ -24,14 +24,24 @@ func (s *ListStore) AppendOrCreate(key string, values ...string) int {
 	return len(appendedList)
 }
 
-func (s *ListStore) Get(key string) ([]string, bool) {
+// LRange returns a copy of the elements from start to stop of the list
+// at key. Both indices are inclusive, as in Redis. A missing key or an
+// empty range gives an empty slice.
+func (s *ListStore) LRange(key string, start, stop int) []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	list, ok := s.data[key]
-	if !ok {
-		return []string{}, ok
+	list := s.data[key]
+	if start >= len(list) || start > stop {
+		return []string{}
+	}
+	if stop >= len(list) {
+		stop = len(list) - 1
 	}
 
-	return list, ok
+	// Copy, so the caller never reads the stored slice after the lock
+	// is released.
+	result := make([]string, stop-start+1)
+	copy(result, list[start:stop+1])
+	return result
 }

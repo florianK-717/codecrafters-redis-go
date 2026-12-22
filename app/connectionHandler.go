@@ -115,25 +115,14 @@ func handleLRange(messages []string, listStore *ListStore) []byte {
 		return []byte{}
 	}
 
-	if list, ok := listStore.Get(messages[1]); ok {
-		start, error := strconv.Atoi(messages[2])
-		if error != nil {
-			return []byte{}
-		}
-		stop, error := strconv.Atoi(messages[3])
-		if error != nil {
-			return []byte{}
-		}
-
-		if start >= len(list) || start > stop {
-			return EncodeEmptyArray()
-		}
-
-		if stop > len(list) {
-			stop = len(list)
-		}
-
-		return EncodeArray(list[start:stop])
+	start, err := strconv.Atoi(messages[2])
+	if err != nil {
+		return []byte{}
 	}
-	return EncodeEmptyArray()
+	stop, err := strconv.Atoi(messages[3])
+	if err != nil {
+		return []byte{}
+	}
+
+	return EncodeArray(listStore.LRange(messages[1], start, stop))
 }
