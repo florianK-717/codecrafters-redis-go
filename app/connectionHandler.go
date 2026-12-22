@@ -44,8 +44,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleGet(messages, store)
 	case "RPUSH":
 		return handleRPush(messages, listStore)
-	case "LRANGE"
-		
+	case "LRANGE":
+		return handleLRange(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -134,7 +134,6 @@ func handleLRange(messages []string, listStore *ListStore) []byte {
 		}
 
 		return EncodeArray(list[start:stop])
-	
-	} 
+	}
 	return EncodeEmptyArray()
 }
