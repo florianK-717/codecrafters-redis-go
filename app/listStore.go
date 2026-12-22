@@ -17,19 +17,9 @@ func NewListStore() *ListStore {
 }
 
 func (s *ListStore) AppendOrCreate(key string, value string) int {
-
 	s.mu.Lock()
-	entry, ok := s.data[key]
-
-	if !ok {
-		s.data[key] = []string{value}
-		return 1
-
-	}
-
-	s.data[key] = append(entry, value)
-
-	s.mu.Unlock()
-
-	return len(s.data[key])
+	defer s.mu.Unlock()
+	appendedList := append(s.data[key], value)
+	s.data[key] = appendedList
+	return len(appendedList)
 }
