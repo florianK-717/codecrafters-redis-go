@@ -16,10 +16,10 @@ func NewListStore() *ListStore {
 	return &ListStore{data: make(map[string][]string)}
 }
 
-func (s *ListStore) AppendOrCreate(key string, value string) int {
+func (s *ListStore) AppendOrCreate(key string, value []string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	appendedList := append(s.data[key], value)
+	appendedList := append(s.data[key], value...)
 	s.data[key] = appendedList
 	return len(appendedList)
 }
