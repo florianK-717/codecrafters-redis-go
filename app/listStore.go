@@ -16,6 +16,12 @@ func NewListStore() *ListStore {
 	return &ListStore{data: make(map[string][]string)}
 }
 
+func (s *ListStore) LLen(key string) int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.data[key])
+}
+
 func (s *ListStore) RPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

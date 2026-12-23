@@ -136,3 +136,10 @@ func handleLRange(messages []string, listStore *ListStore) []byte {
 
 	return EncodeArray(listStore.LRange(messages[1], start, stop))
 }
+
+func handleLLen(messages []string, listStore *ListStore) []byte {
+	if len(messages) != 2 {
+		return []byte{}
+	}
+
+}
