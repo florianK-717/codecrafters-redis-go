@@ -39,14 +39,14 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 		stop = len(list) - 1
 	}
 	if stop < 0 {
-		stop = len(list) - 1 + stop
+		stop = len(list) + stop
 		if stop < 0 {
 			stop = 0
 		}
 	}
 
 	if start < 0 {
-		start = len(list) - 1 + start
+		start = len(list) + start
 		if start < 0 {
 			start = 0
 		}
