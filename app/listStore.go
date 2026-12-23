@@ -32,7 +32,7 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	defer s.mu.RUnlock()
 
 	list := s.data[key]
-	if start >= len(list) || start > stop {
+	if start >= len(list) {
 		return []string{}
 	}
 	if stop >= len(list) {
@@ -50,6 +50,10 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 		if start < 0 {
 			start = 0
 		}
+	}
+
+	if start > stop {
+		return []string{}
 	}
 	// Copy, so the caller never reads the stored slice after the lock
 	// is released.
