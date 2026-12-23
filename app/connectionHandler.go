@@ -48,6 +48,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleLRange(messages, listStore)
 	case "LPUSH":
 		return handleLPush(messages, listStore)
+	case "LLen":
+		return handleLLen(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -141,5 +143,5 @@ func handleLLen(messages []string, listStore *ListStore) []byte {
 	if len(messages) != 2 {
 		return []byte{}
 	}
-
+	return EncodeInteger(listStore.LLen(messages[1]))
 }
