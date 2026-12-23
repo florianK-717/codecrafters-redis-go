@@ -24,15 +24,19 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	return len(appendedList)
 }
 
+// LPush prepends the values one after another, as in Redis, so the last
+// value ends up first in the list. It returns the new length.
 func (s *ListStore) LPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	list := make([]string, 0, len(values)+len(s.data[key]))
 	for i := len(values) - 1; i >= 0; i-- {
-		s.data[key] = append([]string{values[i]}, s.data[key]...)
+		list = append(list, values[i])
 	}
-
-	return len(s.data[key])
+	list = append(list, s.data[key]...)
+	s.data[key] = list
+	return len(list)
 }
 
 // LRange returns a copy of the elements from start to stop of the list
