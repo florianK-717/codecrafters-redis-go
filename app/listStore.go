@@ -16,12 +16,23 @@ func NewListStore() *ListStore {
 	return &ListStore{data: make(map[string][]string)}
 }
 
-func (s *ListStore) AppendOrCreate(key string, values ...string) int {
+func (s *ListStore) RPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	appendedList := append(s.data[key], values...)
 	s.data[key] = appendedList
 	return len(appendedList)
+}
+
+func (s *ListStore) LPush(key string, values ...string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i := len(values) - 1; i >= 0; i-- {
+		s.data[key] = append([]string{values[i]}, s.data[key]...)
+	}
+
+	return len(s.data[key])
 }
 
 // LRange returns a copy of the elements from start to stop of the list

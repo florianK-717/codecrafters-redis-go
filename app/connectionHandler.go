@@ -46,6 +46,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleRPush(messages, listStore)
 	case "LRANGE":
 		return handleLRange(messages, listStore)
+	case "LPUSH":
+		return handleLPush(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -102,11 +104,19 @@ func handleGet(messages []string, store *Store) []byte {
 	return NullBulkString()
 }
 
+func handleLPush(messages []string, listStore *ListStore) []byte {
+	if len(messages) < 3 {
+		return []byte{}
+	}
+	listLength := listStore.LPush(messages[1], messages[2:]...)
+	return EncodeInteger(listLength)
+}
+
 func handleRPush(messages []string, listStore *ListStore) []byte {
 	if len(messages) < 3 {
 		return []byte{}
 	}
-	listLength := listStore.AppendOrCreate(messages[1], messages[2:]...)
+	listLength := listStore.RPush(messages[1], messages[2:]...)
 	return EncodeInteger(listLength)
 }
 
