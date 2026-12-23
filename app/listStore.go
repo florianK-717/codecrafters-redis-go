@@ -38,7 +38,19 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	if stop >= len(list) {
 		stop = len(list) - 1
 	}
+	if stop < 0 {
+		stop = len(list) - 1 - stop
+		if stop < 0 {
+			stop = 0
+		}
+	}
 
+	if start < 0 {
+		start = len(list) - 1 - start
+		if start < 0 {
+			start = 0
+		}
+	}
 	// Copy, so the caller never reads the stored slice after the lock
 	// is released.
 	result := make([]string, stop-start+1)
