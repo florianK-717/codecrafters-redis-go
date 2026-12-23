@@ -48,7 +48,7 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleLRange(messages, listStore)
 	case "LPUSH":
 		return handleLPush(messages, listStore)
-	case "LLen":
+	case "LLEN":
 		return handleLLen(messages, listStore)
 	default:
 		return []byte{}
