@@ -82,3 +82,19 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	copy(result, list[start:stop+1])
 	return result
 }
+
+func (s *ListStore) LPop(key string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	list, ok := s.data[key]
+	if !ok {
+		return "", false
+	}
+
+	firstEntry := list[0]
+	list = list[1:]
+	s.data[key] = list
+	return firstEntry, true
+
+}

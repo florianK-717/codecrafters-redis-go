@@ -50,6 +50,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleLPush(messages, listStore)
 	case "LLEN":
 		return handleLLen(messages, listStore)
+	case "LPOP":
+		return handleLPop(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -144,4 +146,17 @@ func handleLLen(messages []string, listStore *ListStore) []byte {
 		return []byte{}
 	}
 	return EncodeInteger(listStore.LLen(messages[1]))
+}
+
+func handleLPop(messages []string, listStore *ListStore) []byte {
+	if len(messages) != 2 {
+		return []byte{}
+	}
+
+	removedEntry, ok := listStore.LPop(messages[1])
+	if !ok {
+		return NullBulkString()
+	}
+
+	return EncodeBulkString(removedEntry)
 }
