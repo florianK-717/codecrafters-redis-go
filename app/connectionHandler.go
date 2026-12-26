@@ -155,7 +155,7 @@ func handleLPop(messages []string, listStore *ListStore) []byte {
 
 	if len(messages) == 3 {
 		count, err := strconv.Atoi(messages[2])
-		if err != nil {
+		if err != nil || count < 0 {
 			return []byte{}
 		}
 		removedEntry, ok := listStore.LPop(messages[1], count)

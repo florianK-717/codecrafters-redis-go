@@ -92,15 +92,11 @@ func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 		return []string{}, false
 	}
 
-	if count > len(list) {
-		allEntriesRemoved := list
-		s.data[key] = []string{}
-		return allEntriesRemoved, true
-	}
+	count = min(count, len(list))
+	removed := make([]string, count)
+	copy(removed, list)
 
-	entriesToRemove := list[:count]
-	list = list[count:]
-	s.data[key] = list
-	return entriesToRemove, true
+	s.data[key] = list[count:]
 
+	return removed, true
 }
