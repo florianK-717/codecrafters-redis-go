@@ -149,14 +149,26 @@ func handleLLen(messages []string, listStore *ListStore) []byte {
 }
 
 func handleLPop(messages []string, listStore *ListStore) []byte {
-	if len(messages) != 2 {
+	if len(messages) < 2 || len(messages) > 3 {
 		return []byte{}
 	}
 
-	removedEntry, ok := listStore.LPop(messages[1])
+	if len(messages) == 3 {
+		count, err := strconv.Atoi(messages[2])
+		if err != nil {
+			return []byte{}
+		}
+		removedEntry, ok := listStore.LPop(messages[1], count)
+		if !ok {
+			return NullBulkString()
+		}
+		return EncodeBulkString(removedEntry)
+	}
+
+	removedEntry, ok := listStore.LPop(messages[1], 1)
 	if !ok {
 		return NullBulkString()
 	}
-
 	return EncodeBulkString(removedEntry)
+
 }

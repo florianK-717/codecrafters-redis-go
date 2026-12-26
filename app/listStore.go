@@ -83,7 +83,7 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	return result
 }
 
-func (s *ListStore) LPop(key string) (string, bool) {
+func (s *ListStore) LPop(key string, count int) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -93,7 +93,7 @@ func (s *ListStore) LPop(key string) (string, bool) {
 	}
 
 	firstEntry := list[0]
-	list = list[1:]
+	list = list[count:]
 	s.data[key] = list
 	return firstEntry, true
 
