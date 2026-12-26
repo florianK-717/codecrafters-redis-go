@@ -162,13 +162,13 @@ func handleLPop(messages []string, listStore *ListStore) []byte {
 		if !ok {
 			return NullBulkString()
 		}
-		return EncodeBulkString(removedEntry)
+		return EncodeArray(removedEntry)
 	}
 
 	removedEntry, ok := listStore.LPop(messages[1], 1)
 	if !ok {
 		return NullBulkString()
 	}
-	return EncodeBulkString(removedEntry)
+	return EncodeBulkString(removedEntry[0])
 
 }

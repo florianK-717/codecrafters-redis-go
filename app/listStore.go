@@ -83,18 +83,24 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	return result
 }
 
-func (s *ListStore) LPop(key string, count int) (string, bool) {
+func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	list, ok := s.data[key]
 	if !ok {
-		return "", false
+		return []string{}, false
 	}
 
-	firstEntry := list[0]
+	if count > len(list) {
+		allEntriesRemoved := list
+		s.data[key] = []string{}
+		return allEntriesRemoved, true
+	}
+
+	entriesToRemove := list[:count]
 	list = list[count:]
 	s.data[key] = list
-	return firstEntry, true
+	return entriesToRemove, true
 
 }
