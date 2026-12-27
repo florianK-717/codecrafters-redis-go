@@ -28,19 +28,20 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	defer s.mu.Unlock()
 
 	length := len(s.data[key]) + len(values)
-	channels, ok := s.queue[key]
-	if ok {
-		for _, channel := range channels {
-			channel <- values[0]
-			values = values[1:]
-			s.queue[key] = channels[1:]
-			if len(values) == 0 {
-				break
-			}
-		}
+
+	for len(values) > 0 && len(s.queue[key]) > 0 {
+		channel := s.queue[key][0]
+		s.queue[key] = s.queue[key][1:]
+		channel <- values[0]
+		values = values[1:]
 	}
-	appendedList := append(s.data[key], values...)
-	s.data[key] = appendedList
+
+	if len(s.queue[key]) == 0 {
+		delete(s.queue, key)
+	}
+	if len(values) > 0 {
+		s.data[key] = append(s.data[key], values...)
+	}
 	return length
 }
 
