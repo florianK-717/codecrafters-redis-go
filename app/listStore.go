@@ -1,7 +1,9 @@
 package main
 
 import (
+	"slices"
 	"sync"
+	"time"
 )
 
 // Store is the key-value storage shared by all connections.
@@ -106,19 +108,45 @@ func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 
 }
 
-func (s *ListStore) BLPop(key string) string {
+func (s *ListStore) BLPop(key string, timeout time.Duration) (string, bool) {
 	s.mu.Lock()
-
-	removeValues, ok := s.pop(key, 1)
-
-	if !ok {
-		channel := make(chan string, 1)
-		s.queue[key] = append(s.queue[key], channel)
+	if removed, ok := s.pop(key, 1); ok {
 		s.mu.Unlock()
-		return <-channel
+		return removed[0], true
 	}
+	channel := make(chan string, 1)
+	s.queue[key] = append(s.queue[key], channel)
 	s.mu.Unlock()
-	return removeValues[0]
+
+	var expired <-chan time.Time // nil: blockiert für immer
+	if timeout > 0 {
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+		expired = timer.C
+	}
+
+	select {
+	case value := <-channel:
+		return value, true
+	case <-expired:
+		return s.cancelWait(key, channel)
+	}
+}
+
+func (s *ListStore) cancelWait(key string, channel chan string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	i := slices.Index(s.queue[key], channel)
+	if i == -1 {
+		// RPush war schneller, das Element liegt schon im Puffer.
+		return <-channel, true
+	}
+	s.queue[key] = slices.Delete(s.queue[key], i, i+1)
+	if len(s.queue[key]) == 0 {
+		delete(s.queue, key)
+	}
+	return "", false
 }
 
 func (s *ListStore) pop(key string, count int) ([]string, bool) {

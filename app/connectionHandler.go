@@ -179,10 +179,16 @@ func handleBLPop(messages []string, listStore *ListStore) []byte {
 	if len(messages) != 3 {
 		return []byte{}
 	}
-	timeout, err := strconv.Atoi(messages[2])
-	if err != nil || timeout < 0 {
+	seconds, err := strconv.ParseFloat(messages[2], 64)
+	if err != nil || seconds < 0 {
 		return []byte{}
 	}
-	removedEntry := listStore.BLPop(messages[1])
+
+	timeout := time.Duration(seconds * float64(time.Second))
+	removedEntry, ok := listStore.BLPop(messages[1], timeout)
+
+	if !ok {
+		return NullArray()
+	}
 	return EncodeArray([]string{messages[1], removedEntry})
 }

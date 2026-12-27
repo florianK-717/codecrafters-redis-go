@@ -102,6 +102,10 @@ func EncodeEmptyArray() []byte {
 	return []byte("*0\r\n")
 }
 
+func NullArray() []byte {
+	return []byte("*-1\r\n")
+}
+
 func EncodeInteger(i int) []byte {
 	var buffer bytes.Buffer
 	buffer.WriteString(":")
