@@ -184,5 +184,5 @@ func handleBLPop(messages []string, listStore *ListStore) []byte {
 		return []byte{}
 	}
 	removedEntry := listStore.BLPop(messages[1])
-	return EncodeArray([]string{removedEntry})
+	return EncodeArray([]string{messages[1], removedEntry})
 }
