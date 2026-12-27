@@ -27,7 +27,7 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	valuesCountToAdd := len(values)
+	length := len(s.data[key]) + len(values)
 	channels, ok := s.queue[key]
 	if ok {
 		for _, channel := range channels {
@@ -41,7 +41,7 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	}
 	appendedList := append(s.data[key], values...)
 	s.data[key] = appendedList
-	return len(s.data[key]) + valuesCountToAdd
+	return length
 }
 
 // LPush prepends the values one after another, as in Redis, so the last
