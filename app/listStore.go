@@ -27,11 +27,13 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	valuesCountToAdd := len(values)
 	channels, ok := s.queue[key]
 	if ok {
 		for _, channel := range channels {
 			channel <- values[0]
 			values = values[1:]
+			s.queue[key] = channels[1:]
 			if len(values) == 0 {
 				break
 			}
@@ -39,7 +41,7 @@ func (s *ListStore) RPush(key string, values ...string) int {
 	}
 	appendedList := append(s.data[key], values...)
 	s.data[key] = appendedList
-	return len(appendedList)
+	return len(s.data[key]) + valuesCountToAdd
 }
 
 // LPush prepends the values one after another, as in Redis, so the last
@@ -99,24 +101,14 @@ func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	list, ok := s.data[key]
-	if !ok {
-		return []string{}, false
-	}
+	return s.pop(key, count)
 
-	count = min(count, len(list))
-	removed := make([]string, count)
-	copy(removed, list)
-
-	s.data[key] = list[count:]
-
-	return removed, true
 }
 
 func (s *ListStore) BLPop(key string) string {
 	s.mu.Lock()
 
-	removeValues, ok := s.LPop(key, 1)
+	removeValues, ok := s.pop(key, 1)
 
 	if !ok {
 		channel := make(chan string, 1)
@@ -126,4 +118,25 @@ func (s *ListStore) BLPop(key string) string {
 	}
 	s.mu.Unlock()
 	return removeValues[0]
+}
+
+func (s *ListStore) pop(key string, count int) ([]string, bool) {
+	list, ok := s.data[key]
+	if !ok {
+		return []string{}, false
+	}
+
+	count = min(count, len(list))
+	removed := make([]string, count)
+	copy(removed, list)
+
+	listAfterRemoval := list[count:]
+
+	if len(listAfterRemoval) == 0 {
+		delete(s.data, key)
+	} else {
+		s.data[key] = listAfterRemoval
+	}
+
+	return removed, true
 }
