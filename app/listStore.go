@@ -8,12 +8,13 @@ import (
 // Every connection runs in its own goroutine, so access is
 // guarded by a mutex.
 type ListStore struct {
-	mu   sync.RWMutex
-	data map[string][]string
+	mu    sync.RWMutex
+	data  map[string][]string
+	queue map[string][]chan string
 }
 
 func NewListStore() *ListStore {
-	return &ListStore{data: make(map[string][]string)}
+	return &ListStore{data: make(map[string][]string), queue: make(map[string][]chan string)}
 }
 
 func (s *ListStore) LLen(key string) int {
@@ -25,6 +26,17 @@ func (s *ListStore) LLen(key string) int {
 func (s *ListStore) RPush(key string, values ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	channels, ok := s.queue[key]
+	if ok {
+		for _, channel := range channels {
+			channel <- values[0]
+			values = values[1:]
+			if len(values) == 0 {
+				break
+			}
+		}
+	}
 	appendedList := append(s.data[key], values...)
 	s.data[key] = appendedList
 	return len(appendedList)
@@ -99,4 +111,19 @@ func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 	s.data[key] = list[count:]
 
 	return removed, true
+}
+
+func (s *ListStore) BLPop(key string) string {
+	s.mu.Lock()
+
+	removeValues, ok := s.LPop(key, 1)
+
+	if !ok {
+		channel := make(chan string, 1)
+		s.queue[key] = append(s.queue[key], channel)
+		s.mu.Unlock()
+		return <-channel
+	}
+	s.mu.Unlock()
+	return removeValues[0]
 }

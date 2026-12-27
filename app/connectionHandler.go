@@ -52,6 +52,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleLLen(messages, listStore)
 	case "LPOP":
 		return handleLPop(messages, listStore)
+	case "BLPOP":
+		return handleBLPop(messages, listStore)
 	default:
 		return []byte{}
 	}
@@ -171,4 +173,16 @@ func handleLPop(messages []string, listStore *ListStore) []byte {
 	}
 	return EncodeBulkString(removedEntry[0])
 
+}
+
+func handleBLPop(messages []string, listStore *ListStore) []byte {
+	if len(messages) != 3 {
+		return []byte{}
+	}
+	timeout, err := strconv.Atoi(messages[2])
+	if err != nil || timeout < 0 {
+		return []byte{}
+	}
+	removedEntry := listStore.BLPop(messages[1])
+	return EncodeArray([]string{removedEntry})
 }
