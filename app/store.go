@@ -25,7 +25,8 @@ var ErrWrongType = errors.New("WRONGTYPE Operation against a key holding the wro
 
 // Store is the key-value storage shared by all connections.
 // Every connection runs in its own goroutine, so access is
-// guarded by a mutex. The list commands are in listStore.go.
+// guarded by a mutex. The list commands are in listStore.go,
+// the stream commands in streamStore.go.
 type Store struct {
 	mu   sync.RWMutex
 	data map[string]StoreValue
@@ -35,11 +36,12 @@ type Store struct {
 
 // StoreValue is a stored value together with its expiry time.
 // A zero expiry (time.Time{}) means the value never expires.
-// valueType decides which field is used: value for strings, list for lists.
+// valueType decides which field is used: value for strings,
+// list for lists, stream for streams.
 type StoreValue struct {
 	value     string
 	list      []string
-	stream    []map[string]string
+	stream    []StreamEntry
 	expiry    time.Time
 	valueType ValueType
 }

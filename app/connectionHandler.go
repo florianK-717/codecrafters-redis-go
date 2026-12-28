@@ -57,7 +57,7 @@ func createResponse(messages []string, store *Store) []byte {
 	case "BLPOP":
 		return handleBLPop(messages, store)
 	case "XADD":
-		return handleXadd(messages, store)
+		return handleXAdd(messages, store)
 	default:
 		return []byte{}
 	}
@@ -231,32 +231,15 @@ func handleBLPop(messages []string, store *Store) []byte {
 	return EncodeArray([]string{messages[1], removedEntry})
 }
 
-func handleXadd(messages []string, store *Store) []byte {
-
-	if len(messages) < 3 {
-		return []byte{}
+func handleXAdd(messages []string, store *Store) []byte {
+	// XADD key id field value [field value ...]
+	if len(messages) < 5 || len(messages)%2 == 0 {
+		return EncodeError("ERR wrong number of arguments for 'xadd' command")
 	}
 
-	streamKey := messages[1]
-	streamEntry := map[string]string{}
-	entryId := messages[2]
-	streamEntry["id"] = entryId
-
-	for i := 3; i < len(messages); i = i + 2 {
-		key := messages[i]
-		value := ""
-		if i+1 < len(messages) {
-			value = messages[i+1]
-		}
-		streamEntry[key] = value
-	}
-
-	err := store.StreamAdd(streamKey, streamEntry)
-
-	if err != nil {
+	entry := StreamEntry{id: messages[2], fields: messages[3:]}
+	if err := store.StreamAdd(messages[1], entry); err != nil {
 		return EncodeError(err.Error())
 	}
-
-	return EncodeBulkString(entryId)
-
+	return EncodeBulkString(entry.id)
 }
