@@ -69,7 +69,7 @@ func (s *Store) Get(key string) (string, bool) {
 	return entry.value, true
 }
 
-func (s *Store) GetType(key string) (ValueType, bool) {
+func (s *Store) GetType(key string) ValueType {
 	now := time.Now()
 
 	s.mu.RLock()
@@ -77,13 +77,13 @@ func (s *Store) GetType(key string) (ValueType, bool) {
 	s.mu.RUnlock()
 
 	if !ok {
-		return NoneValue, false
+		return NoneValue
 	}
 	if entry.isExpired(now) {
 		s.deleteIfExpired(key, now)
-		return NoneValue, false
+		return NoneValue
 	}
-	return entry.valueType, true
+	return entry.valueType
 }
 
 // deleteIfExpired removes key only if it is still expired. Another
