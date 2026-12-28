@@ -40,6 +40,8 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 		return handleEcho(messages)
 	case "SET":
 		return handleSet(messages, store)
+	case "TYPE":
+		return handleType(messages, store)
 	case "GET":
 		return handleGet(messages, store)
 	case "RPUSH":
@@ -96,7 +98,7 @@ func handleSet(messages []string, store *Store) []byte {
 		}
 	}
 
-	store.Set(key, value, expiry)
+	store.Set(key, value, expiry, StringValue)
 	return EncodeSimpleString("OK")
 }
 
@@ -108,6 +110,14 @@ func handleGet(messages []string, store *Store) []byte {
 		return EncodeBulkString(value)
 	}
 	return NullBulkString()
+}
+
+func handleType(messages []string, store *Store) []byte {
+	if len(messages) != 2 {
+		return []byte{}
+	}
+	value := store.GetType(messages[1])
+	return EncodeSimpleString(string(value))
 }
 
 func handleLPush(messages []string, listStore *ListStore) []byte {

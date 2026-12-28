@@ -5,6 +5,19 @@ import (
 	"time"
 )
 
+type ValueType string
+
+const (
+	StringValue    ValueType = "string"
+	ListValue      ValueType = "list"
+	SetValue       ValueType = "set"
+	ZSetValue      ValueType = "zset"
+	VectorSetValue ValueType = "vectorset"
+	HashValue      ValueType = "hash"
+	StreamValue    ValueType = "stream"
+	NoneValue      ValueType = "none"
+)
+
 // Store is the key-value storage shared by all connections.
 // Every connection runs in its own goroutine, so access is
 // guarded by a mutex.
@@ -16,8 +29,9 @@ type Store struct {
 // StoreValue is a stored value together with its expiry time.
 // A zero expiry (time.Time{}) means the value never expires.
 type StoreValue struct {
-	value  string
-	expiry time.Time
+	value     string
+	expiry    time.Time
+	valueType ValueType
 }
 
 func (v StoreValue) isExpired(now time.Time) bool {
@@ -30,10 +44,10 @@ func NewStore() *Store {
 
 // Set stores value under key. Pass time.Time{} as expiry for a value
 // that never expires.
-func (s *Store) Set(key, value string, expiry time.Time) {
+func (s *Store) Set(key, value string, expiry time.Time, ValueType ValueType) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[key] = StoreValue{value: value, expiry: expiry}
+	s.data[key] = StoreValue{value: value, expiry: expiry, valueType: ValueType}
 }
 
 // Get returns the value for key. Expired values are treated as missing
@@ -53,6 +67,23 @@ func (s *Store) Get(key string) (string, bool) {
 		return "", false
 	}
 	return entry.value, true
+}
+
+func (s *Store) GetType(key string) (ValueType, bool) {
+	now := time.Now()
+
+	s.mu.RLock()
+	entry, ok := s.data[key]
+	s.mu.RUnlock()
+
+	if !ok {
+		return NoneValue, false
+	}
+	if entry.isExpired(now) {
+		s.deleteIfExpired(key, now)
+		return NoneValue, false
+	}
+	return entry.valueType, true
 }
 
 // deleteIfExpired removes key only if it is still expired. Another
