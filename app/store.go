@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"sync"
 	"time"
 )
@@ -18,18 +19,27 @@ const (
 	NoneValue      ValueType = "none"
 )
 
+// ErrWrongType is returned when a command is used on a key that holds
+// another type, e.g. GET on a list.
+var ErrWrongType = errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+
 // Store is the key-value storage shared by all connections.
 // Every connection runs in its own goroutine, so access is
-// guarded by a mutex.
+// guarded by a mutex. The list commands are in listStore.go.
 type Store struct {
 	mu   sync.RWMutex
 	data map[string]StoreValue
+	// queue holds the clients waiting in BLPop, per key, oldest first.
+	queue map[string][]chan string
 }
 
 // StoreValue is a stored value together with its expiry time.
 // A zero expiry (time.Time{}) means the value never expires.
+// valueType decides which field is used: value for strings, list for lists.
 type StoreValue struct {
 	value     string
+	list      []string
+	stream    []map[string]string
 	expiry    time.Time
 	valueType ValueType
 }
@@ -39,20 +49,21 @@ func (v StoreValue) isExpired(now time.Time) bool {
 }
 
 func NewStore() *Store {
-	return &Store{data: make(map[string]StoreValue)}
+	return &Store{data: make(map[string]StoreValue), queue: make(map[string][]chan string)}
 }
 
-// Set stores value under key. Pass time.Time{} as expiry for a value
+// Set stores value under key and replaces any previous value,
+// whatever its type. Pass time.Time{} as expiry for a value
 // that never expires.
-func (s *Store) Set(key, value string, expiry time.Time, ValueType ValueType) {
+func (s *Store) Set(key, value string, expiry time.Time, valueType ValueType) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[key] = StoreValue{value: value, expiry: expiry, valueType: ValueType}
+	s.data[key] = StoreValue{value: value, expiry: expiry, valueType: valueType}
 }
 
 // Get returns the value for key. Expired values are treated as missing
 // and removed from the store.
-func (s *Store) Get(key string) (string, bool) {
+func (s *Store) Get(key string) (string, bool, error) {
 	now := time.Now()
 
 	s.mu.RLock()
@@ -60,13 +71,16 @@ func (s *Store) Get(key string) (string, bool) {
 	s.mu.RUnlock()
 
 	if !ok {
-		return "", false
+		return "", false, nil
 	}
 	if entry.isExpired(now) {
 		s.deleteIfExpired(key, now)
-		return "", false
+		return "", false, nil
 	}
-	return entry.value, true
+	if entry.valueType != StringValue {
+		return "", false, ErrWrongType
+	}
+	return entry.value, true, nil
 }
 
 func (s *Store) GetType(key string) ValueType {

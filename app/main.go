@@ -22,7 +22,6 @@ func main() {
 	}
 
 	store := NewStore()
-	listStore := NewListStore()
 
 	for {
 		conn, err := l.Accept()
@@ -30,6 +29,6 @@ func main() {
 			fmt.Println("Error accepting connection: ", err.Error())
 			continue
 		}
-		go handleConnection(conn, store, listStore)
+		go handleConnection(conn, store)
 	}
 }

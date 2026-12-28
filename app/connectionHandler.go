@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func handleConnection(conn net.Conn, store *Store, listStore *ListStore) {
+func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
 	for {
@@ -22,12 +22,12 @@ func handleConnection(conn net.Conn, store *Store, listStore *ListStore) {
 			return
 		}
 		fmt.Printf("Command received: %q\n", messages)
-		response := createResponse(messages, store, listStore)
+		response := createResponse(messages, store)
 		conn.Write(response)
 	}
 }
 
-func createResponse(messages []string, store *Store, listStore *ListStore) []byte {
+func createResponse(messages []string, store *Store) []byte {
 	if len(messages) < 1 {
 		return []byte{}
 	}
@@ -45,17 +45,19 @@ func createResponse(messages []string, store *Store, listStore *ListStore) []byt
 	case "GET":
 		return handleGet(messages, store)
 	case "RPUSH":
-		return handleRPush(messages, listStore)
+		return handleRPush(messages, store)
 	case "LRANGE":
-		return handleLRange(messages, listStore)
+		return handleLRange(messages, store)
 	case "LPUSH":
-		return handleLPush(messages, listStore)
+		return handleLPush(messages, store)
 	case "LLEN":
-		return handleLLen(messages, listStore)
+		return handleLLen(messages, store)
 	case "LPOP":
-		return handleLPop(messages, listStore)
+		return handleLPop(messages, store)
 	case "BLPOP":
-		return handleBLPop(messages, listStore)
+		return handleBLPop(messages, store)
+	case "XADD":
+		return handleXadd(messages, store)
 	default:
 		return []byte{}
 	}
@@ -106,10 +108,14 @@ func handleGet(messages []string, store *Store) []byte {
 	if len(messages) < 2 {
 		return []byte{}
 	}
-	if value, ok := store.Get(messages[1]); ok {
-		return EncodeBulkString(value)
+	value, ok, err := store.Get(messages[1])
+	if err != nil {
+		return EncodeError(err.Error())
 	}
-	return NullBulkString()
+	if !ok {
+		return NullBulkString()
+	}
+	return EncodeBulkString(value)
 }
 
 func handleType(messages []string, store *Store) []byte {
@@ -120,23 +126,29 @@ func handleType(messages []string, store *Store) []byte {
 	return EncodeSimpleString(string(value))
 }
 
-func handleLPush(messages []string, listStore *ListStore) []byte {
+func handleLPush(messages []string, store *Store) []byte {
 	if len(messages) < 3 {
 		return []byte{}
 	}
-	listLength := listStore.LPush(messages[1], messages[2:]...)
+	listLength, err := store.LPush(messages[1], messages[2:]...)
+	if err != nil {
+		return EncodeError(err.Error())
+	}
 	return EncodeInteger(listLength)
 }
 
-func handleRPush(messages []string, listStore *ListStore) []byte {
+func handleRPush(messages []string, store *Store) []byte {
 	if len(messages) < 3 {
 		return []byte{}
 	}
-	listLength := listStore.RPush(messages[1], messages[2:]...)
+	listLength, err := store.RPush(messages[1], messages[2:]...)
+	if err != nil {
+		return EncodeError(err.Error())
+	}
 	return EncodeInteger(listLength)
 }
 
-func handleLRange(messages []string, listStore *ListStore) []byte {
+func handleLRange(messages []string, store *Store) []byte {
 	if len(messages) < 4 {
 		return []byte{}
 	}
@@ -150,17 +162,25 @@ func handleLRange(messages []string, listStore *ListStore) []byte {
 		return []byte{}
 	}
 
-	return EncodeArray(listStore.LRange(messages[1], start, stop))
+	list, err := store.LRange(messages[1], start, stop)
+	if err != nil {
+		return EncodeError(err.Error())
+	}
+	return EncodeArray(list)
 }
 
-func handleLLen(messages []string, listStore *ListStore) []byte {
+func handleLLen(messages []string, store *Store) []byte {
 	if len(messages) != 2 {
 		return []byte{}
 	}
-	return EncodeInteger(listStore.LLen(messages[1]))
+	length, err := store.LLen(messages[1])
+	if err != nil {
+		return EncodeError(err.Error())
+	}
+	return EncodeInteger(length)
 }
 
-func handleLPop(messages []string, listStore *ListStore) []byte {
+func handleLPop(messages []string, store *Store) []byte {
 	if len(messages) < 2 || len(messages) > 3 {
 		return []byte{}
 	}
@@ -170,14 +190,20 @@ func handleLPop(messages []string, listStore *ListStore) []byte {
 		if err != nil || count < 0 {
 			return []byte{}
 		}
-		removedEntry, ok := listStore.LPop(messages[1], count)
+		removedEntry, ok, err := store.LPop(messages[1], count)
+		if err != nil {
+			return EncodeError(err.Error())
+		}
 		if !ok {
 			return NullBulkString()
 		}
 		return EncodeArray(removedEntry)
 	}
 
-	removedEntry, ok := listStore.LPop(messages[1], 1)
+	removedEntry, ok, err := store.LPop(messages[1], 1)
+	if err != nil {
+		return EncodeError(err.Error())
+	}
 	if !ok {
 		return NullBulkString()
 	}
@@ -185,7 +211,7 @@ func handleLPop(messages []string, listStore *ListStore) []byte {
 
 }
 
-func handleBLPop(messages []string, listStore *ListStore) []byte {
+func handleBLPop(messages []string, store *Store) []byte {
 	if len(messages) != 3 {
 		return []byte{}
 	}
@@ -195,10 +221,42 @@ func handleBLPop(messages []string, listStore *ListStore) []byte {
 	}
 
 	timeout := time.Duration(seconds * float64(time.Second))
-	removedEntry, ok := listStore.BLPop(messages[1], timeout)
-
+	removedEntry, ok, err := store.BLPop(messages[1], timeout)
+	if err != nil {
+		return EncodeError(err.Error())
+	}
 	if !ok {
 		return NullArray()
 	}
 	return EncodeArray([]string{messages[1], removedEntry})
+}
+
+func handleXadd(messages []string, store *Store) []byte {
+
+	if len(messages) < 3 {
+		return []byte{}
+	}
+
+	streamKey := messages[1]
+	streamEntry := map[string]string{}
+	entryId := messages[2]
+	streamEntry["id"] = entryId
+
+	for i := 3; i < len(messages); i = i + 2 {
+		key := messages[i]
+		value := ""
+		if i+1 < len(messages) {
+			value = messages[i+1]
+		}
+		streamEntry[key] = value
+	}
+
+	err := store.StreamAdd(streamKey, streamEntry)
+
+	if err != nil {
+		return EncodeError(err.Error())
+	}
+
+	return EncodeBulkString(entryId)
+
 }

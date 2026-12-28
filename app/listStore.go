@@ -2,34 +2,48 @@ package main
 
 import (
 	"slices"
-	"sync"
 	"time"
 )
 
-// Store is the key-value storage shared by all connections.
-// Every connection runs in its own goroutine, so access is
-// guarded by a mutex.
-type ListStore struct {
-	mu    sync.RWMutex
-	data  map[string][]string
-	queue map[string][]chan string
+// getList returns the list at key, or nil if the key is missing or
+// expired. The caller must hold s.mu.
+func (s *Store) getList(key string) ([]string, error) {
+	entry, ok := s.data[key]
+	if !ok || entry.isExpired(time.Now()) {
+		return nil, nil
+	}
+	if entry.valueType != ListValue {
+		return nil, ErrWrongType
+	}
+	return entry.list, nil
 }
 
-func NewListStore() *ListStore {
-	return &ListStore{data: make(map[string][]string), queue: make(map[string][]chan string)}
+// setList stores list under key. An empty list removes the key, as in
+// Redis. The caller must hold s.mu for writing.
+func (s *Store) setList(key string, list []string) {
+	if len(list) == 0 {
+		delete(s.data, key)
+		return
+	}
+	s.data[key] = StoreValue{list: list, valueType: ListValue}
 }
 
-func (s *ListStore) LLen(key string) int {
+func (s *Store) LLen(key string) (int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return len(s.data[key])
+	list, err := s.getList(key)
+	return len(list), err
 }
 
-func (s *ListStore) RPush(key string, values ...string) int {
+func (s *Store) RPush(key string, values ...string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	length := len(s.data[key]) + len(values)
+	list, err := s.getList(key)
+	if err != nil {
+		return 0, err
+	}
+	length := len(list) + len(values)
 
 	for len(values) > 0 && len(s.queue[key]) > 0 {
 		channel := s.queue[key][0]
@@ -42,36 +56,43 @@ func (s *ListStore) RPush(key string, values ...string) int {
 		delete(s.queue, key)
 	}
 	if len(values) > 0 {
-		s.data[key] = append(s.data[key], values...)
+		s.setList(key, append(list, values...))
 	}
-	return length
+	return length, nil
 }
 
 // LPush prepends the values one after another, as in Redis, so the last
 // value ends up first in the list. It returns the new length.
-func (s *ListStore) LPush(key string, values ...string) int {
+func (s *Store) LPush(key string, values ...string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	list := make([]string, 0, len(values)+len(s.data[key]))
+	oldList, err := s.getList(key)
+	if err != nil {
+		return 0, err
+	}
+	list := make([]string, 0, len(values)+len(oldList))
 	for i := len(values) - 1; i >= 0; i-- {
 		list = append(list, values[i])
 	}
-	list = append(list, s.data[key]...)
-	s.data[key] = list
-	return len(list)
+	list = append(list, oldList...)
+	s.setList(key, list)
+	return len(list), nil
 }
 
 // LRange returns a copy of the elements from start to stop of the list
 // at key. Both indices are inclusive, as in Redis. A missing key or an
 // empty range gives an empty slice.
-func (s *ListStore) LRange(key string, start, stop int) []string {
+func (s *Store) LRange(key string, start, stop int) ([]string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	list := s.data[key]
+	list, err := s.getList(key)
+	if err != nil {
+		return nil, err
+	}
 	if start >= len(list) {
-		return []string{}
+		return []string{}, nil
 	}
 	if stop >= len(list) {
 		stop = len(list) - 1
@@ -91,16 +112,16 @@ func (s *ListStore) LRange(key string, start, stop int) []string {
 	}
 
 	if start > stop {
-		return []string{}
+		return []string{}, nil
 	}
 	// Copy, so the caller never reads the stored slice after the lock
 	// is released.
 	result := make([]string, stop-start+1)
 	copy(result, list[start:stop+1])
-	return result
+	return result, nil
 }
 
-func (s *ListStore) LPop(key string, count int) ([]string, bool) {
+func (s *Store) LPop(key string, count int) ([]string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -108,11 +129,16 @@ func (s *ListStore) LPop(key string, count int) ([]string, bool) {
 
 }
 
-func (s *ListStore) BLPop(key string, timeout time.Duration) (string, bool) {
+func (s *Store) BLPop(key string, timeout time.Duration) (string, bool, error) {
 	s.mu.Lock()
-	if removed, ok := s.pop(key, 1); ok {
+	removed, ok, err := s.pop(key, 1)
+	if err != nil {
 		s.mu.Unlock()
-		return removed[0], true
+		return "", false, err
+	}
+	if ok {
+		s.mu.Unlock()
+		return removed[0], true, nil
 	}
 	channel := make(chan string, 1)
 	s.queue[key] = append(s.queue[key], channel)
@@ -127,13 +153,14 @@ func (s *ListStore) BLPop(key string, timeout time.Duration) (string, bool) {
 
 	select {
 	case value := <-channel:
-		return value, true
+		return value, true, nil
 	case <-expired:
-		return s.cancelWait(key, channel)
+		value, ok := s.cancelWait(key, channel)
+		return value, ok, nil
 	}
 }
 
-func (s *ListStore) cancelWait(key string, channel chan string) (string, bool) {
+func (s *Store) cancelWait(key string, channel chan string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -149,23 +176,21 @@ func (s *ListStore) cancelWait(key string, channel chan string) (string, bool) {
 	return "", false
 }
 
-func (s *ListStore) pop(key string, count int) ([]string, bool) {
-	list, ok := s.data[key]
-	if !ok {
-		return []string{}, false
+// pop removes up to count elements from the front of the list. The
+// caller must hold s.mu for writing.
+func (s *Store) pop(key string, count int) ([]string, bool, error) {
+	list, err := s.getList(key)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(list) == 0 {
+		return nil, false, nil
 	}
 
 	count = min(count, len(list))
 	removed := make([]string, count)
 	copy(removed, list)
 
-	listAfterRemoval := list[count:]
-
-	if len(listAfterRemoval) == 0 {
-		delete(s.data, key)
-	} else {
-		s.data[key] = listAfterRemoval
-	}
-
-	return removed, true
+	s.setList(key, list[count:])
+	return removed, true, nil
 }
