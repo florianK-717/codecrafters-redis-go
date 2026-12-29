@@ -2,25 +2,24 @@ package main
 
 import (
 	"errors"
-	"strconv"
-	"strings"
 	"time"
+)
+
+var (
+	ErrStreamIDTooSmall = errors.New("ERR The ID specified in XADD is equal or smaller than the target stream top item")
+	ErrStreamIDZero     = errors.New("ERR The ID specified in XADD must be greater than 0-0")
 )
 
 // StreamEntry is one entry of a stream. fields holds the field names and
 // values alternately (field, value, field, value, ...), so their order
 // and repeated fields are kept, as in Redis.
-var ErrCloudNotParseEntryID = errors.New("Cloud not parse stream entry id")
-var ErrIdNotGreaterThanPreviousEntry = errors.New("ERR The ID specified in XADD is equal or smaller than the target stream top item")
-var ErrIdNotGreaterThanZeroEntry = errors.New("ERR The ID specified in XADD must be greater than 0-0")
-
 type StreamEntry struct {
-	id     string
+	id     StreamID
 	fields []string
 }
 
 // StreamAdd appends entry to the stream at key and creates the stream if
-// it does not exist yet.
+// it does not exist yet. The ID must be greater than the last one.
 func (s *Store) StreamAdd(key string, entry StreamEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -29,9 +28,7 @@ func (s *Store) StreamAdd(key string, entry StreamEntry) error {
 	if err != nil {
 		return err
 	}
-
-	err = s.validateId(entry.id, stream)
-	if err != nil {
+	if err := validateNextID(entry.id, stream); err != nil {
 		return err
 	}
 
@@ -58,54 +55,34 @@ func (s *Store) setStream(key string, stream []StreamEntry) {
 	s.data[key] = StoreValue{stream: stream, valueType: StreamValue}
 }
 
-func (s *Store) validateId(id string, stream []StreamEntry) error {
-	splitId := strings.Split(id, "-")
-
-	idTime, err := strconv.Atoi(splitId[0])
-	if err != nil {
-		return ErrCloudNotParseEntryID
-	}
-	idSequenceNumber, err := strconv.Atoi(splitId[1])
-	if err != nil {
-		return ErrCloudNotParseEntryID
-	}
-	if len(splitId) != 2 {
-		return ErrCloudNotParseEntryID
+// validateNextID checks that id may be appended to stream: it must be
+// greater than 0-0 and greater than the ID of the last entry.
+func validateNextID(id StreamID, stream []StreamEntry) error {
+	if id == (StreamID{}) {
+		return ErrStreamIDZero
 	}
 
-	if idTime <= 0 && idSequenceNumber <= 0 {
-		return ErrIdNotGreaterThanZeroEntry
-	}
-
-	if len(stream) == 0 {
-		if idTime > 0 || idSequenceNumber > 0 {
-			return nil
+	if id.autoGenerateSequenceNumber {
+		if len(stream) == 0 {
+			if id.ms > 0 {
+				id.seq = 0
+			} else {
+				id.seq = 1
+			}
 		}
+
+		var currentSeqNumber uint64
+		for _, entry := range stream {
+			if entry.id.ms == id.ms {
+				currentSeqNumber = entry.id.seq
+			}
+		}
+
+		id.seq = currentSeqNumber + 1
 	}
 
-	splitIdLastEntry := strings.Split(stream[len(stream)-1].id, "-")
-
-	idTimeLastEntry, err := strconv.Atoi(splitIdLastEntry[0])
-	if err != nil {
-		return ErrCloudNotParseEntryID
+	if len(stream) > 0 && id.Compare(stream[len(stream)-1].id) <= 0 {
+		return ErrStreamIDTooSmall
 	}
-
-	idSequenceNumberLastEntry, err := strconv.Atoi(splitIdLastEntry[1])
-	if err != nil {
-		return ErrCloudNotParseEntryID
-	}
-
-	if len(splitIdLastEntry) != 2 {
-		return ErrCloudNotParseEntryID
-	}
-
-	if idTime > idTimeLastEntry {
-		return nil
-	}
-
-	if idTime == idTimeLastEntry && idSequenceNumber > idSequenceNumberLastEntry {
-		return nil
-	}
-
-	return ErrIdNotGreaterThanPreviousEntry
+	return nil
 }
