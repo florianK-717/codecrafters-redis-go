@@ -73,11 +73,14 @@ func (s *Store) validateId(id string, stream []StreamEntry) error {
 		return ErrCloudNotParseEntryID
 	}
 
+	if idTime <= 0 && idSequenceNumber <= 0 {
+		return ErrIdNotGreaterThanZeroEntry
+	}
+
 	if len(stream) == 0 {
 		if idTime > 0 || idSequenceNumber > 0 {
 			return nil
 		}
-		return ErrIdNotGreaterThanZeroEntry
 	}
 
 	splitIdLastEntry := strings.Split(stream[len(stream)-1].id, "-")
