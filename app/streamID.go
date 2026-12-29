@@ -41,41 +41,23 @@ func ParseStreamID(s string) (StreamID, error) {
 }
 
 func ParseStreamIDSpec(s string) (StreamIDSpec, error) {
-	msPart, seqPart, ok := strings.Cut(s, "-")
-	streamIdSpec := StreamIDSpec{}
-	streamID := StreamID{}
-
-	if !ok {
-		if s == "*" {
-			streamIdSpec.autoMs = true
-			streamIdSpec.autoSeq = true
-
-			streamIdSpec.id = streamID
-			return streamIdSpec, nil
-		} else {
-			return StreamIDSpec{}, ErrInvalidStreamID
-		}
+	if s == "*" {
+		return StreamIDSpec{autoMs: true, autoSeq: true}, nil
 	}
 
-	if seqPart == "*" {
-		streamIdSpec.autoSeq = true
-	} else {
-		seq, err := strconv.ParseUint(seqPart, 10, 64)
+	if msPart, ok := strings.CutSuffix(s, "-*"); ok {
+		ms, err := strconv.ParseUint(msPart, 10, 64)
 		if err != nil {
 			return StreamIDSpec{}, ErrInvalidStreamID
 		}
-		streamID.seq = seq
+		return StreamIDSpec{id: StreamID{ms: ms}, autoSeq: true}, nil
 	}
 
-	ms, err := strconv.ParseUint(msPart, 10, 64)
+	id, err := ParseStreamID(s)
 	if err != nil {
-		return StreamIDSpec{}, ErrInvalidStreamID
+		return StreamIDSpec{}, err
 	}
-	streamID.ms = ms
-
-	streamIdSpec.id = streamID
-	return streamIdSpec, nil
-
+	return StreamIDSpec{id: id}, nil
 }
 
 // Compare returns -1 if id is before other, 0 if they are equal and +1
