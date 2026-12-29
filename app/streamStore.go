@@ -65,8 +65,9 @@ func resolveID(spec StreamIDSpec, stream []StreamEntry) StreamID {
 	}
 
 	if len(stream) > 0 {
-		last := stream[len(stream)-1].id
-		return StreamID{ms: last.ms, seq: last.seq + 1}
+		if last := stream[len(stream)-1].id; last.ms == id.ms {
+			return StreamID{ms: last.ms, seq: last.seq + 1}
+		}
 	}
 
 	if id.ms == 0 {
