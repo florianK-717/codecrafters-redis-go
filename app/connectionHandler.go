@@ -237,13 +237,13 @@ func handleXAdd(messages []string, store *Store) []byte {
 		return EncodeError("ERR wrong number of arguments for 'xadd' command")
 	}
 
-	id, err := ParseStreamID(messages[2])
+	idSpec, err := ParseStreamIDSpec(messages[2])
 	if err != nil {
 		return EncodeError(err.Error())
 	}
 
-	entry := StreamEntry{id: id, fields: messages[3:]}
-	if err := store.StreamAdd(messages[1], entry); err != nil {
+	id, err := store.StreamAdd(messages[1], idSpec, messages[3:])
+	if err != nil {
 		return EncodeError(err.Error())
 	}
 	return EncodeBulkString(id.String())

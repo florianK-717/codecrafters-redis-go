@@ -20,20 +20,22 @@ type StreamEntry struct {
 
 // StreamAdd appends entry to the stream at key and creates the stream if
 // it does not exist yet. The ID must be greater than the last one.
-func (s *Store) StreamAdd(key string, entry StreamEntry) error {
+func (s *Store) StreamAdd(key string, spec StreamIDSpec, fields []string) (StreamID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	stream, err := s.getStream(key)
 	if err != nil {
-		return err
-	}
-	if err := validateNextID(entry.id, stream); err != nil {
-		return err
+		return StreamID{}, err
 	}
 
-	s.setStream(key, append(stream, entry))
-	return nil
+	id := resolveID(spec, stream)
+	if err := validateNextID(id, stream); err != nil {
+		return StreamID{}, err
+	}
+
+	s.setStream(key, append(stream, StreamEntry{id: id, fields: fields}))
+	return id, nil
 }
 
 // getStream returns the stream at key, or nil if the key is missing or
@@ -55,30 +57,30 @@ func (s *Store) setStream(key string, stream []StreamEntry) {
 	s.data[key] = StoreValue{stream: stream, valueType: StreamValue}
 }
 
+func resolveID(spec StreamIDSpec, stream []StreamEntry) StreamID {
+	id := spec.id
+
+	if !spec.autoSeq {
+		return id
+	}
+
+	if len(stream) > 0 {
+		last := stream[len(stream)-1].id
+		return StreamID{ms: last.ms, seq: last.seq + 1}
+	}
+
+	if id.ms == 0 {
+		return StreamID{ms: id.ms, seq: 1}
+	}
+
+	return StreamID{ms: id.ms, seq: 0}
+}
+
 // validateNextID checks that id may be appended to stream: it must be
 // greater than 0-0 and greater than the ID of the last entry.
 func validateNextID(id StreamID, stream []StreamEntry) error {
 	if id == (StreamID{}) {
 		return ErrStreamIDZero
-	}
-
-	if id.autoGenerateSequenceNumber {
-		if len(stream) == 0 {
-			if id.ms > 0 {
-				id.seq = 0
-			} else {
-				id.seq = 1
-			}
-		} else {
-			var currentSeqNumber uint64
-			for _, entry := range stream {
-				if entry.id.ms == id.ms {
-					currentSeqNumber = entry.id.seq
-				}
-			}
-
-			id.seq = currentSeqNumber + 1
-		}
 	}
 
 	if len(stream) > 0 && id.Compare(stream[len(stream)-1].id) <= 0 {
