@@ -11,6 +11,8 @@ import (
 // values alternately (field, value, field, value, ...), so their order
 // and repeated fields are kept, as in Redis.
 var ErrCloudNotParseEntryID = errors.New("Cloud not parse stream entry id")
+var ErrIdNotGreaterThanPreviousEntry = errors.New("ERR The ID specified in XADD is equal or smaller than the target stream top item")
+var ErrIdNotGreaterThanZeroEntry = errors.New("ERR The ID specified in XADD must be greater than 0-0")
 
 type StreamEntry struct {
 	id     string
@@ -85,7 +87,7 @@ func (s *Store) validateId(id string, stream []StreamEntry) error {
 		if idTime > 0 || idSequenceNumber > 0 {
 			return nil
 		}
-		return ErrCloudNotParseEntryID
+		return ErrIdNotGreaterThanZeroEntry
 	}
 
 	if idTime > idTimeLastEntry {
@@ -96,5 +98,5 @@ func (s *Store) validateId(id string, stream []StreamEntry) error {
 		return nil
 	}
 
-	return ErrCloudNotParseEntryID
+	return ErrIdNotGreaterThanPreviousEntry
 }
