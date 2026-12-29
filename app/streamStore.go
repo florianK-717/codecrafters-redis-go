@@ -60,16 +60,6 @@ func (s *Store) setStream(key string, stream []StreamEntry) {
 
 func (s *Store) validateId(id string, stream []StreamEntry) error {
 	splitId := strings.Split(id, "-")
-	splitIdLastEntry := strings.Split(stream[len(stream)-1].id, "-")
-
-	idTimeLastEntry, err := strconv.Atoi(splitIdLastEntry[0])
-	if err != nil {
-		return ErrCloudNotParseEntryID
-	}
-	idSequenceNumberLastEntry, err := strconv.Atoi(splitIdLastEntry[1])
-	if err != nil {
-		return ErrCloudNotParseEntryID
-	}
 
 	idTime, err := strconv.Atoi(splitId[0])
 	if err != nil {
@@ -79,7 +69,7 @@ func (s *Store) validateId(id string, stream []StreamEntry) error {
 	if err != nil {
 		return ErrCloudNotParseEntryID
 	}
-	if len(splitId) != 2 || len(splitIdLastEntry) != 2 {
+	if len(splitId) != 2 {
 		return ErrCloudNotParseEntryID
 	}
 
@@ -88,6 +78,22 @@ func (s *Store) validateId(id string, stream []StreamEntry) error {
 			return nil
 		}
 		return ErrIdNotGreaterThanZeroEntry
+	}
+
+	splitIdLastEntry := strings.Split(stream[len(stream)-1].id, "-")
+
+	idTimeLastEntry, err := strconv.Atoi(splitIdLastEntry[0])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+
+	idSequenceNumberLastEntry, err := strconv.Atoi(splitIdLastEntry[1])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+
+	if len(splitIdLastEntry) != 2 {
+		return ErrCloudNotParseEntryID
 	}
 
 	if idTime > idTimeLastEntry {
