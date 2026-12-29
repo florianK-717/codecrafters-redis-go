@@ -69,16 +69,16 @@ func validateNextID(id StreamID, stream []StreamEntry) error {
 			} else {
 				id.seq = 1
 			}
-		}
-
-		var currentSeqNumber uint64
-		for _, entry := range stream {
-			if entry.id.ms == id.ms {
-				currentSeqNumber = entry.id.seq
+		} else {
+			var currentSeqNumber uint64
+			for _, entry := range stream {
+				if entry.id.ms == id.ms {
+					currentSeqNumber = entry.id.seq
+				}
 			}
-		}
 
-		id.seq = currentSeqNumber + 1
+			id.seq = currentSeqNumber + 1
+		}
 	}
 
 	if len(stream) > 0 && id.Compare(stream[len(stream)-1].id) <= 0 {
