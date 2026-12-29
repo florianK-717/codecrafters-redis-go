@@ -1,10 +1,17 @@
 package main
 
-import "time"
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+)
 
 // StreamEntry is one entry of a stream. fields holds the field names and
 // values alternately (field, value, field, value, ...), so their order
 // and repeated fields are kept, as in Redis.
+var ErrCloudNotParseEntryID = errors.New("Cloud not parse stream entry id")
+
 type StreamEntry struct {
 	id     string
 	fields []string
@@ -17,6 +24,11 @@ func (s *Store) StreamAdd(key string, entry StreamEntry) error {
 	defer s.mu.Unlock()
 
 	stream, err := s.getStream(key)
+	if err != nil {
+		return err
+	}
+
+	err = s.validateId(entry.id, stream)
 	if err != nil {
 		return err
 	}
@@ -42,4 +54,47 @@ func (s *Store) getStream(key string) ([]StreamEntry, error) {
 // writing.
 func (s *Store) setStream(key string, stream []StreamEntry) {
 	s.data[key] = StoreValue{stream: stream, valueType: StreamValue}
+}
+
+func (s *Store) validateId(id string, stream []StreamEntry) error {
+	splitId := strings.Split(id, "-")
+	splitIdLastEntry := strings.Split(stream[len(stream)-1].id, "-")
+
+	idTimeLastEntry, err := strconv.Atoi(splitIdLastEntry[0])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+	idSequenceNumberLastEntry, err := strconv.Atoi(splitIdLastEntry[1])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+
+	idTime, err := strconv.Atoi(splitId[0])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+	idSequenceNumber, err := strconv.Atoi(splitId[1])
+	if err != nil {
+		return ErrCloudNotParseEntryID
+	}
+	if len(splitId) != 2 || len(splitIdLastEntry) != 2 {
+		return ErrCloudNotParseEntryID
+	}
+
+	if len(stream) == 0 {
+		if idTime > 0 || idSequenceNumber > 0 {
+			return nil
+		}
+		return ErrCloudNotParseEntryID
+	}
+
+	if idTime > idTimeLastEntry {
+		return nil
+	}
+
+	if idTime == idTimeLastEntry && idSequenceNumber > idSequenceNumberLastEntry {
+		return nil
+	}
+
+	return ErrCloudNotParseEntryID
 }
