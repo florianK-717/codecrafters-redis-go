@@ -42,13 +42,20 @@ func ParseStreamID(s string) (StreamID, error) {
 
 func ParseStreamIDSpec(s string) (StreamIDSpec, error) {
 	msPart, seqPart, ok := strings.Cut(s, "-")
-
-	if !ok {
-		return StreamIDSpec{}, ErrInvalidStreamID
-	}
-
 	streamIdSpec := StreamIDSpec{}
 	streamID := StreamID{}
+
+	if !ok {
+		if s == "*" {
+			streamIdSpec.autoMs = true
+			streamIdSpec.autoSeq = true
+
+			streamIdSpec.id = streamID
+			return streamIdSpec, nil
+		} else {
+			return StreamIDSpec{}, ErrInvalidStreamID
+		}
+	}
 
 	if seqPart == "*" {
 		streamIdSpec.autoSeq = true
@@ -60,15 +67,12 @@ func ParseStreamIDSpec(s string) (StreamIDSpec, error) {
 		streamID.seq = seq
 	}
 
-	if msPart == "*" {
-		streamIdSpec.autoMs = true
-	} else {
-		ms, err := strconv.ParseUint(msPart, 10, 64)
-		if err != nil {
-			return StreamIDSpec{}, ErrInvalidStreamID
-		}
-		streamID.ms = ms
+	ms, err := strconv.ParseUint(msPart, 10, 64)
+	if err != nil {
+		return StreamIDSpec{}, ErrInvalidStreamID
 	}
+	streamID.ms = ms
+
 	streamIdSpec.id = streamID
 	return streamIdSpec, nil
 

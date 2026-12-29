@@ -64,6 +64,10 @@ func resolveID(spec StreamIDSpec, stream []StreamEntry) StreamID {
 		return id
 	}
 
+	if spec.autoMs {
+		id.ms = uint64(time.Now().Unix())
+	}
+
 	if len(stream) > 0 {
 		if last := stream[len(stream)-1].id; last.ms == id.ms {
 			return StreamID{ms: last.ms, seq: last.seq + 1}
